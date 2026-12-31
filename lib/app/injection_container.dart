@@ -31,6 +31,10 @@ import 'package:athkari/app/features/esnaad/domain/usecase/delete_esnad_usecase.
 import 'package:athkari/app/features/esnaad/domain/usecase/get_all_esnad_usecase.dart';
 import 'package:athkari/app/features/esnaad/domain/usecase/update_esnade_usecase.dart';
 import 'package:athkari/app/features/esnaad/presentation/cubit/Esnads_cubit.dart';
+import 'package:athkari/app/features/hadeethenc/data/datasources/hadeethenc_remote_datasource.dart';
+import 'package:athkari/app/features/hadeethenc/data/repository/hadeethenc_repository_impl.dart';
+import 'package:athkari/app/features/hadeethenc/domain/repository/hadeethenc_repository.dart';
+import 'package:athkari/app/features/hadeethenc/presentation/cubit/hadeethenc_cubit.dart';
 import 'package:athkari/app/features/home/data/datasources/release_remote_datasources_imp.dart';
 import 'package:athkari/app/features/home/data/repository/home_repository_imp.dart';
 import 'package:athkari/app/features/home/data/repository/releases_repository_imp.dart';
@@ -68,6 +72,8 @@ Future<void> initializationContainer() async {
       ReleaseRemoteDataSorcesImp(githubToken: "your_github_token");
   getIt.registerSingleton<ReleaseRemoteDataSorcesImp>(gitHubApiService);
   getIt.registerSingleton<AppDataBaseServices>(appDataBaseServices);
+  getIt.registerSingleton<HadeethEncRemoteDataSource>(
+      HadeethEncRemoteDataSource());
 
   // State Management (Cubits)
   getIt.registerFactory<HomepageCubit>(() => HomepageCubit(getIt()));
@@ -84,8 +90,11 @@ Future<void> initializationContainer() async {
       () => EsnadsCubit(getIt(), getIt(), getIt(), getIt()));
   getIt.registerFactory<DailyWeredProgressCubit>(
       () => DailyWeredProgressCubit(getIt()));
+  getIt.registerFactory<HadeethEncCubit>(() => HadeethEncCubit(getIt()));
 
   // Repositories (interface -> implementation)
+  getIt.registerSingleton<HadeethEncRepository>(
+      HadeethEncRepositoryImpl(getIt(), getIt()));
   getIt.registerSingleton<DhkarRepositoryImpl>(DhkarRepositoryImpl(getIt()));
   getIt
       .registerSingleton<CategoryRepositoryImp>(CategoryRepositoryImp(getIt()));

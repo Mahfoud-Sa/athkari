@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:athkari/app/features/categories/data/datasources/local/category_dao.dart';
 import 'package:athkari/app/features/daily_wered/data/datasources/local/dhkar_dao.dart';
 import 'package:athkari/app/features/esnaad/data/datasources/esnad_dto.dart';
+import 'package:athkari/app/features/hadeethenc/data/datasources/hadeethenc_dao.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart';
 import 'package:http/http.dart' as http;
@@ -21,8 +22,24 @@ class AppDataBaseServices {
   Future<Database?> get db async {
     if (_database == null) {
       _database = await _initializeDb();
+      if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+        await seedDatabaseIfEmpty();
+      }
     }
     return _database;
+  }
+
+  /// Seeds the database from bundled JSON assets if Categories is empty.
+  Future<void> seedDatabaseIfEmpty() async {
+    final database = _database;
+    if (database == null || !database.isOpen) return;
+
+    final result =
+        await database.rawQuery('SELECT COUNT(*) AS cnt FROM Categories');
+    final count = (result.first['cnt'] as int?) ?? 0;
+    if (count == 0) {
+      await seedDatabaseFromJson();
+    }
   }
 
   DhkarDao get adhkaiDao {
@@ -39,6 +56,13 @@ class AppDataBaseServices {
           "Database not initialized yet. Please wait until it's initialized.");
     }
     return CategoryDao(_database!);
+  }
+
+  HadeethEncDao get hadeethEncDao {
+    if (_database == null) {
+      throw Exception("Database not initialized yet. Please wait until it's initialized.");
+    }
+    return HadeethEncDao(_database!);
   }
 
   EsnadDao get esnadDao {
@@ -68,14 +92,64 @@ class AppDataBaseServices {
 
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    // Handle database upgrades if needed
+    if (oldVersion < 2) {
+      await _createHadeethEncTables(db);
+    }
+  }
+
+  Future<void> _createHadeethEncTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS HadeethLanguages (
+        code TEXT PRIMARY KEY,
+        native TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS HadeethCategories (
+        id TEXT,
+        language TEXT,
+        title TEXT,
+        hadeeths_count INTEGER,
+        parent_id TEXT,
+        PRIMARY KEY (id, language)
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS HadeethItems (
+        id TEXT,
+        language TEXT,
+        title TEXT,
+        hadeeth TEXT,
+        hadeeth_ar TEXT,
+        attribution TEXT,
+        grade TEXT,
+        explanation TEXT,
+        hints_json TEXT,
+        words_meanings_json TEXT,
+        reference TEXT,
+        categories_json TEXT,
+        translations_json TEXT,
+        is_full INTEGER DEFAULT 0,
+        updated_at INTEGER,
+        PRIMARY KEY (id, language)
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS HadeethCategoryItems (
+        category_id TEXT,
+        language TEXT,
+        hadeeth_id TEXT,
+        page INTEGER,
+        PRIMARY KEY (category_id, language, hadeeth_id)
+      )
+    ''');
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -106,6 +180,7 @@ class AppDataBaseServices {
         name TEXT 
       )
     ''');
+    await _createHadeethEncTables(db);
     print("Tables created successfully.");
   }
 
@@ -114,20 +189,47 @@ class AppDataBaseServices {
       throw Exception("Database is not initialized");
     }
     print("seeding tables .");
-    // Perform in a transaction for atomicity
-    await _database!.transaction((txn) async {
-      // Clear all tables
+    const esnadsUrl =
+        'https://raw.githubusercontent.com/Mahfoud-Sa/athkari/main/assets/jsons/esnads.json';
+    const categoriesUrl =
+        'https://raw.githubusercontent.com/Mahfoud-Sa/athkari/main/assets/jsons/categories.json';
+    const adhkarsUrl =
+        'https://raw.githubusercontent.com/Mahfoud-Sa/athkari/main/assets/jsons/adhkars.json';
 
+    // Fetch all remote data before clearing local tables so a network error
+    // never leaves the database empty.
+    final esnads = await _loadJsonListFromUrl(esnadsUrl);
+    final categoryList = await _loadJsonListFromUrl(categoriesUrl);
+    final adhkarsList = await _loadJsonListFromUrl(adhkarsUrl);
+
+    await _database!.transaction((txn) async {
       await txn.delete('Adhkars');
       await txn.delete('Categories');
       await txn.delete('Esnads');
-
-      // Reset auto-increment counters for all tables
       await txn.rawDelete('DELETE FROM sqlite_sequence');
-    });
 
-    // Reseed the database
-    await seedDatabaseInternet();
+      for (final esnad in esnads) {
+        await txn.insert(
+          'Esnads',
+          {'name': esnad['name'].toString()},
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      for (final category in categoryList) {
+        await txn.insert(
+          'Categories',
+          {'name': category['name']},
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      for (final adhkar in adhkarsList) {
+        await txn.insert(
+          'Adhkars',
+          _mapAdhkarToDbRow(adhkar),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    });
   }
 
   Future<void> clearAllTablesFromJson() async {

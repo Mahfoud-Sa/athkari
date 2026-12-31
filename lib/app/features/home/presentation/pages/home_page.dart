@@ -6,6 +6,7 @@ import 'package:athkari/app/features/categories/presentation/cubit/catogery_cubi
 import 'package:athkari/app/features/categories/presentation/pages/category_index_page.dart';
 import 'package:athkari/app/features/daily_wered/presentation/pages/daily_wered_Index_page.dart';
 import 'package:athkari/app/features/esnaad/presentation/pages/esnad_index_page.dart';
+import 'package:athkari/app/features/hadeethenc/presentation/pages/hadeethenc_categories_page.dart';
 import 'package:athkari/app/features/home/presentation/cubit/daily_wered_cubit.dart';
 import 'package:athkari/app/features/home/presentation/cubit/daily_wered_cubit_status.dart';
 import 'package:athkari/app/features/home/presentation/cubit/reset_cubit.dart';
@@ -47,6 +48,10 @@ class HomePage extends StatelessWidget {
                       height: 20,
                     ),
                     _buildEsnadatSection(context),
+                    const SizedBox(
+                      height: 15,
+                    ),
+                    _buildHadeethEncSection(context),
                     const SizedBox(
                       height: 20,
                     ),
@@ -203,6 +208,55 @@ children: [
 }
 
 
+  Container _buildHadeethEncSection(BuildContext context) {
+    return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 15),
+        decoration: const BoxDecoration(
+          borderRadius: BorderRadius.all(Radius.circular(25)),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color.fromARGB(255, 128, 188, 189),
+              Color.fromARGB(255, 93, 137, 138),
+            ],
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            InkWell(
+              onTap: () {
+                Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const HadeethEncCategoriesPage(),
+                    ));
+              },
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+                decoration: const BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.all(Radius.circular(20))),
+                child: Text(
+                  'تصفح الموسوعة',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+            ),
+            Text(
+                textAlign: TextAlign.center,
+                'موسوعة الأحاديث النبوية\nأحاديث صحيحة مشروحة بلغات العالم',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium!
+                    .copyWith(fontSize: 16, color: Colors.white)),
+          ],
+        ));
+  }
+
   Container _buildEsnadatSection(BuildContext context) {
     return Container(
         margin: const EdgeInsets.symmetric(horizontal: 10),
@@ -340,7 +394,7 @@ children: [
                 borderRadius: BorderRadius.circular(50)),
             child: Center(
                 child: Text(
-              "${state.percentage}%",
+              "${state.percentage.round()}%",
               style: Theme.of(context)
                   .textTheme
                   .titleLarge!
@@ -376,7 +430,7 @@ children: [
                   ),
                 ),
                 Text(
-                  "تم اكمال ${state.completedWered} من ${state.completedWered} ذكر",
+                  "تم اكمال ${state.completedWered} من ${state.totalWered} ذكر",
                   style: Theme.of(context).textTheme.titleLarge!.copyWith(
                         fontSize: 12,
                       ),

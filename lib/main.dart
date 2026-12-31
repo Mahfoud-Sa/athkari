@@ -4,6 +4,7 @@ import 'package:athkari/app/features/categories/presentation/cubit/category_deta
 import 'package:athkari/app/features/categories/presentation/cubit/catogery_cubit.dart';
 import 'package:athkari/app/features/daily_wered/presentation/block/local/cubit/daily_were_cubit_cubit.dart';
 import 'package:athkari/app/features/esnaad/presentation/cubit/Esnads_cubit.dart';
+import 'package:athkari/app/features/hadeethenc/presentation/cubit/hadeethenc_cubit.dart';
 import 'package:athkari/app/features/home/presentation/cubit/daily_wered_cubit.dart';
 import 'package:athkari/app/features/home/presentation/cubit/app_update_cubit.dart';
 import 'package:athkari/app/features/home/presentation/cubit/home_page_cubit.dart';
@@ -47,8 +48,9 @@ Future<void> main() async {
         return cubit;
       },
     ),
-      BlocProvider(create: (_) => DailyWeredProgressCubit(getIt())),//..initialize()),
+      BlocProvider(create: (_) => DailyWeredProgressCubit(getIt())..initialize()),
       BlocProvider(create: (_) => ResetCubit(getIt())),
+      BlocProvider(create: (_) => getIt<HadeethEncCubit>()..initialize()),
     ],
     child: App(),
     // ),

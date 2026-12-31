@@ -13,10 +13,20 @@ class HomeRepositoryImp implements HomeRepository {
   );
   @override
   Future<DailyWeredProgressEntity> getDailyWeredProgress() async {
-    int totalWered = 4;
-    // await _appDataBaseServices.adhkaiDao.getTotalDailyWered();
-    int compeletedWered = 7;
-    //  await _appDataBaseServices.dailyWeredDao.getCompeletedDailyWered();
+    final db = await _appDataBaseServices.db;
+    if (db == null) {
+      return DailyWeredProgressEntity(totalWered: 0, compeletedWered: 0);
+    }
+
+    final totalRes = await db.rawQuery(
+      'SELECT COUNT(*) AS cnt FROM Adhkars WHERE in_daily_wered = 1',
+    );
+    final completedRes = await db.rawQuery(
+      'SELECT COUNT(*) AS cnt FROM Adhkars WHERE in_daily_wered = 1 AND is_compeleted = 1',
+    );
+
+    final totalWered = (totalRes.first['cnt'] as int?) ?? 0;
+    final compeletedWered = (completedRes.first['cnt'] as int?) ?? 0;
 
     return DailyWeredProgressEntity(
         totalWered: totalWered, compeletedWered: compeletedWered);
@@ -27,7 +37,14 @@ class HomeRepositoryImp implements HomeRepository {
     try {
       bool result = await InternetConnection().hasInternetAccess;
       if (result) {
-        await _appDataBaseServices.clearAllTablesFromInternet();
+        try {
+          await _appDataBaseServices.clearAllTablesFromInternet();
+        } catch (e) {
+          if (kDebugMode) {
+            print('Remote reset failed, falling back to local JSON: ');
+          }
+          await _appDataBaseServices.clearAllTablesFromJson();
+        }
       } else {
         await _appDataBaseServices.clearAllTablesFromJson();
       }
